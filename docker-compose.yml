@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rag_engineering_lab}
+      POSTGRES_USER: ${POSTGRES_USER:-rag_lab}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag_lab_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - rag_engineering_lab_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@rag-lab.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-rag_lab_admin}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - rag_engineering_lab_pgadmin:/var/lib/pgadmin
+
+volumes:
+  rag_engineering_lab_data:
+  rag_engineering_lab_pgadmin:
+

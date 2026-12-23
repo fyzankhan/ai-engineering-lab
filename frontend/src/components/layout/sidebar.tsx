@@ -1,0 +1,7 @@
+import Link from "next/link";
+
+const planned = ["PostgreSQL", "Groq", "Embeddings", "Qdrant", "Evaluation"];
+export function Sidebar() {
+  return <aside className="w-64 shrink-0 border-r border-slate-800 bg-slate-950 p-5 min-h-screen"><div className="mb-8 text-lg font-semibold">RAG Lab</div><nav className="space-y-6 text-sm"><section><p className="mb-2 text-xs uppercase tracking-wider text-slate-500">Workspace</p><Link className="block rounded px-3 py-2 text-slate-200 hover:bg-slate-800" href="/">Overview</Link></section><section><p className="mb-2 text-xs uppercase tracking-wider text-slate-500">RAG Modules</p><Link className="block rounded px-3 py-2 text-slate-200 hover:bg-slate-800" href="/modules/naive-rag">Module 01 — Naive RAG</Link><p className="mb-2 mt-4 text-xs uppercase tracking-wider text-slate-500">Blog Management</p><Link className="block rounded px-3 py-2 text-slate-200 hover:bg-slate-800" href="/modules/naive-rag">Overview</Link><Link className="block rounded px-3 py-2 text-slate-200 hover:bg-slate-800" href="/modules/naive-rag/categories">Categories</Link><Link className="block rounded px-3 py-2 text-slate-200 hover:bg-slate-800" href="/modules/naive-rag/posts">Posts</Link></section><section><p className="mb-2 text-xs uppercase tracking-wider text-slate-500">Global Integrations</p>{planned.map((item) => <span key={item} className="flex items-center justify-between px-3 py-2 text-slate-500"><span>{item}</span><span className="text-[10px]">PLANNED</span></span>)}</section></nav></aside>;
+}
+

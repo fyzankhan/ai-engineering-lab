@@ -1,0 +1,12 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createPost, deletePost, getPost, getPublicPost, listPosts, listPublicCategories, listPublicPosts, publishPost, unpublishPost, updatePost } from "@/modules/naive-rag/posts/api";
+import type { PostFormValues } from "@/modules/naive-rag/posts/schemas";
+
+export const postKeys = { all: ["naive-rag", "posts"] as const, list: (page: number, pageSize: number, search: string, categoryId: string, status: string) => ["naive-rag", "posts", { page, pageSize, search, categoryId, status }] as const, detail: (id: string) => ["naive-rag", "posts", id] as const };
+export function usePosts(page: number, pageSize: number, search: string, categoryId: string, status: string) { return useQuery({ queryKey: postKeys.list(page, pageSize, search, categoryId, status), queryFn: () => listPosts({ page, pageSize, search, categoryId: categoryId || undefined, status: status ? status as "draft" | "published" : undefined }) }); }
+export function usePost(id: string) { return useQuery({ queryKey: postKeys.detail(id), queryFn: () => getPost(id), enabled: Boolean(id) }); }
+export function usePublicPosts(page: number, pageSize: number, search: string, categoryId: string) { return useQuery({ queryKey: ["naive-rag", "blog", { page, pageSize, search, categoryId }], queryFn: () => listPublicPosts({ page, pageSize, search, categoryId: categoryId || undefined }) }); }
+export function usePublicPost(slug: string) { return useQuery({ queryKey: ["naive-rag", "blog", slug], queryFn: () => getPublicPost(slug), enabled: Boolean(slug) }); }
+export function usePublicCategories() { return useQuery({ queryKey: ["naive-rag", "blog", "categories"], queryFn: listPublicCategories }); }
+export function usePostMutations() { const queryClient = useQueryClient(); const invalidate = () => { queryClient.invalidateQueries({ queryKey: postKeys.all }); queryClient.invalidateQueries({ queryKey: ["naive-rag", "categories"] }); queryClient.invalidateQueries({ queryKey: ["naive-rag", "blog"] }); }; return { create: useMutation({ mutationFn: createPost, onSuccess: invalidate }), update: useMutation({ mutationFn: ({ id, data }: { id: string; data: PostFormValues }) => updatePost(id, data), onSuccess: invalidate }), remove: useMutation({ mutationFn: deletePost, onSuccess: invalidate }), publish: useMutation({ mutationFn: publishPost, onSuccess: invalidate }), unpublish: useMutation({ mutationFn: unpublishPost, onSuccess: invalidate }) }; }
+

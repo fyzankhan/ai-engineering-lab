@@ -1,0 +1,15 @@
+[
+  {"name": "Action", "slug": "action"},
+  {"name": "Adventure", "slug": "adventure"},
+  {"name": "Animation", "slug": "animation"},
+  {"name": "Comedy", "slug": "comedy"},
+  {"name": "Drama", "slug": "drama"},
+  {"name": "Science Fiction", "slug": "science-fiction"},
+  {"name": "Thriller", "slug": "thriller"},
+  {"name": "Horror", "slug": "horror"},
+  {"name": "Romance", "slug": "romance"},
+  {"name": "Crime", "slug": "crime"},
+  {"name": "Fantasy", "slug": "fantasy"},
+  {"name": "Documentary", "slug": "documentary"},
+  {"name": "Other", "slug": "other"}
+]

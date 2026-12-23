@@ -1,0 +1,3 @@
+import type { IndexingStatus } from "@/modules/naive-rag/indexing/types";
+const styles: Record<IndexingStatus, string> = { not_indexed: "bg-muted text-muted-foreground", indexing: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300", indexed: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300", outdated: "bg-amber-500/10 text-amber-700 dark:text-amber-300", failed: "bg-rose-500/10 text-rose-700 dark:text-rose-300" };
+export function IndexingStatusBadge({ status }: { status: IndexingStatus }) { return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${styles[status]}`}>{status.replace("_", " ")}</span>; }

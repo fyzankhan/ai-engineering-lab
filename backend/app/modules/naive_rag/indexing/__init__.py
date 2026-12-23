@@ -1,0 +1,1 @@
+"""Post vector-indexing foundation."""
