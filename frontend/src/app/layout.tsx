@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { SidebarSplit as Sidebar } from "@/components/layout/sidebar-split";
+import { SidebarAudited as Sidebar } from "@/components/layout/sidebar-audited";
 import { QueryProvider } from "@/components/providers/query-provider";
 
 export const metadata: Metadata = {

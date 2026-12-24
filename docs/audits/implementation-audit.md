@@ -5,9 +5,11 @@
 **Audit type:** Read-only implementation and progress verification  
 **Reference checked:** `docs/modules/01-naive-rag/architecture-reference.md`
 
+**Revision note:** This audit was refreshed after Prompt 07A. The Prompt 07A remediation update at the end of this document is authoritative for text processing, chunking integration, frontend inspectors, and the latest verification results.
+
 ## 1. Executive Summary
 
-The repository is a working modular-monolith foundation with a functional blog domain, publishing lifecycle, Oscar dataset, Groq integration surface, recursive chunking, and a local-embedding integration surface. PostgreSQL is populated and the current database revision is `0002_post_indexing_foundation`.
+The repository is a working modular-monolith foundation with a functional blog domain, publishing lifecycle, Oscar dataset, Groq integration surface, canonical text processing, recursive chunking, and a local-embedding integration surface. PostgreSQL is populated and the current database revision is `0002_post_indexing_foundation`.
 
 The implementation is not yet an end-to-end RAG system. Qdrant, vector persistence, semantic retrieval, prompt construction, RAG answer generation, LangGraph workflows, observability traces, visualization, and RAGAS evaluation are absent. The indexing API and UI are explicitly foundation/preview surfaces; they do not index vectors.
 
@@ -15,7 +17,7 @@ The implementation is not yet an end-to-end RAG system. Qdrant, vector persisten
 
 The principal blocker for Prompt 08 is the absence of Qdrant integration and the missing vector-store service boundary. A secondary blocker is that the real local embedding model has not been loaded in this environment: `backend/.cache/embeddings` is absent, and the audit did not download it by constraint.
 
-No database records were modified. No Alembic migration was applied. No dependency was installed. No Groq generation request was made. The static architecture reference was not modified.
+Prompt 07A resolved audit finding M1: text processing is now a standalone global service with a structured document contract, global and post-level APIs, a frontend inspector, and chunking/embedding integration. No database records were modified. No Alembic migration was applied. No Groq generation request or real model download was made. The static architecture reference was not modified.
 
 ## 2. Audit Method and Evidence
 
@@ -25,7 +27,7 @@ The audit inspected backend and frontend source, migrations, environment example
 |---|---|
 | `python -m alembic current` from `backend` | Passed; `0002_post_indexing_foundation (head)`. |
 | Read-only PostgreSQL queries | Passed; counts and migration revision were retrieved. |
-| `python -m pytest -q` | 33 test dots reached `[100%]`; the process did not terminate after the assertions completed and was interrupted. No failed assertion was observed. |
+| `python -m pytest -q` | 41 test dots reached `[100%]`; the process did not terminate after the assertions completed and was interrupted. It is not reported as a passing suite because no clean exit was observed. |
 | `pytest -q` | Not available as a standalone PowerShell command; this is why the Python module form was used. |
 | `npm.cmd run lint` from `frontend` | Passed, exit code 0. |
 | `npx.cmd tsc --noEmit --incremental false` from `frontend` | Passed, exit code 0. |
@@ -33,24 +35,25 @@ The audit inspected backend and frontend source, migrations, environment example
 | `docker compose ps` | Blocked; Docker engine pipe access was denied by the environment. No service state is claimed. |
 | Live HTTP smoke: backend `/`, `/api/v1/health`, frontend `/` | Each returned HTTP 200. |
 | Live HTTP smoke: modules, Groq status, embedding status | Returned valid responses; no generation or model load was triggered. |
+| Live HTTP smoke: `/api/v1/text-processing/normalize` and Matrix processed-content route | Passed; normalized output, source metadata, fingerprint, and capability response were returned. |
 | Model cache inspection | `backend/.cache/embeddings` absent. |
 
 The test fixture in `backend/tests/conftest.py` defaults to an isolated in-memory SQLite database unless `TEST_DATABASE_URL` is supplied. The test suite therefore does not verify the PostgreSQL production schema by default.
 
 ## 3. Overall Implementation Progress
 
-The roadmap has 20 audited rows: Prompt 00, Prompts 01-18, and the supplementary Prompt 03A dataset phase. For the progress metric below, `COMPLETED = 1`, `PARTIAL = 0.5`, `UNVERIFIED = 0.25`, and `NOT STARTED/BROKEN = 0`. This is a prompt-row progress indicator, not an end-to-end quality score.
+The roadmap has 21 audited rows: Prompt 00, Prompts 01-18, supplementary Prompt 03A, and Prompt 07A. For the progress metric below, `COMPLETED = 1`, `PARTIAL = 0.5`, `UNVERIFIED = 0.25`, and `NOT STARTED/BROKEN = 0`. This is a prompt-row progress indicator, not an end-to-end quality score.
 
 | Status | Count |
 |---|---:|
-| COMPLETED | 3 |
-| PARTIAL | 6 |
+| COMPLETED | 5 |
+| PARTIAL | 5 |
 | UNVERIFIED | 1 |
 | NOT STARTED | 10 |
 | BROKEN | 0 |
-| Effective progress | **31.25%** |
+| Effective progress | **36.90%** |
 
-Fully verified implementation is concentrated in the blog/dataset/chunking foundation. The core RAG pipeline remains unavailable because its vector-store and orchestration stages have not been implemented.
+Fully verified implementation is concentrated in the blog/dataset/text-processing/chunking foundation. The core RAG pipeline remains unavailable because its vector-store and orchestration stages have not been implemented.
 
 ## 4. Phase-by-Phase Status Matrix
 
@@ -62,7 +65,8 @@ Fully verified implementation is concentrated in the blog/dataset/chunking found
 | 03 - Publishing & Public Blog | PARTIAL | Publish/unpublish endpoints, idempotency tests, public listing/detail/category routes, public blog pages, and lifecycle UI exist. | Build was not verified. Publishing does not dispatch indexing because indexing is not implemented; editing/deleting published posts does not synchronize vectors. |
 | 03A - Oscar Movies Dataset | COMPLETED | 100 records, 100 generated posts, 13 categories, manifest, generator/fetcher/seeder scripts, and dataset tests exist. Live DB contains 100 published posts. | Source claims were not independently re-fetched during this audit, as external collection was prohibited. |
 | 04 - Groq Integration & LLM Playground | PARTIAL | `ChatGroq`, settings, model allow-list, generation service, token extraction, latency, sanitized errors, status/models/generate endpoints, playground, and mocked tests exist. | No provider generation was made by constraint. Groq is not connected to a RAG prompt or retrieval pipeline. |
-| 05 - Text Processing & Normalization | PARTIAL | `normalize_text()` handles line endings, frontmatter removal, trailing whitespace, repeated blank lines, and trimming inside the chunking service. | No standalone text-processing service/inspector, HTML removal, Unicode normalization, canonical `Document` metadata contract, or processing-statistics endpoint is present. |
+| 05 - Text Processing & Normalization | COMPLETED | Canonical global processor, Markdown parser, YAML frontmatter handling, HTML/script/style removal, NFC normalization, control-character removal, whitespace normalization, metadata contract, statistics, and REST/UI inspectors exist. | Real embedding/Qdrant stages remain outside this prompt. |
+| 07A - Text Processing Remediation | COMPLETED | `backend/app/shared/text_processing`, global normalize endpoint, post processed-content endpoint, Text Processing Inspector, processed-content page, capability action, chunking integration, embedding-preview integration, and regression tests exist. | Pytest reached `[100%]` but did not exit cleanly; production build remains unverified. |
 | 05A - Post Vector Indexing Foundation | PARTIAL | Migration `0002`, indexing columns/checks, enum, transition helper, fingerprint utility, status endpoint, capability response, and vector-indexing card exist. | No Qdrant client, collection, point persistence, indexing command, remove/reindex operation, or stored-vector explorer exists. |
 | 06 - Recursive Text Chunking & Chunk Inspector | COMPLETED | `RecursiveCharacterTextSplitter`, 500/100 defaults, 100 overlap target, separators, deterministic IDs, offsets, measured overlap, global endpoint, post preview, UI inspector, and tests exist. | The implementation is preview-only and does not persist chunks. |
 | 07 - Local Embedding Engine & Embedding Inspector | UNVERIFIED | `HuggingFaceEmbeddings`, CPU configuration, 384-dimension validation, batch embedding, query embedding, normalization, truncation metadata, cosine similarity, playground, post preview, and mocked tests exist. | The real model was not loaded; cache is absent. Real dimensions, CPU execution, timing, and truncation behavior remain unverified without downloading the model. |
@@ -153,7 +157,9 @@ Implemented in `backend/app/integrations/groq`. `ChatGroq` is constructed from e
 
 ### Text processing
 
-The only normalization implementation is `normalize_text()` in `backend/app/shared/chunking/service.py`. It is useful for chunk previews but is not a separately versioned ingestion boundary. It does not remove HTML or perform Unicode normalization, and there is no global Text Processing Inspector.
+The canonical implementation is `backend/app/shared/text_processing`. It uses `markdown-it-py` for Markdown tokenization, PyYAML for valid frontmatter, and BeautifulSoup for HTML/script/style removal. It preserves readable headings, paragraphs, list/table values, punctuation, labels, and URLs while removing Markdown syntax and unwanted control characters. It records a processing version, raw/normalized content, metadata, statistics, and duration. `normalize_text()` remains a compatibility wrapper, while chunking now consumes the canonical processed document.
+
+The global `POST /api/v1/text-processing/normalize` endpoint, post `GET /api/v1/naive-rag/posts/{id}/processed-content` endpoint, `/tools/text-processing` inspector, and post Processed Content page are operational. Finding M1 is resolved.
 
 ### Chunking
 
@@ -184,6 +190,7 @@ The actual capability state is:
 | Remove Vectors | Disabled | `capabilities.remove_vectors = false`. |
 | View Chunks | Available | `capabilities.view_chunks = true`; post chunk preview route/page. |
 | Generate Embedding Preview | Available in preview mode | `capabilities.preview_embeddings = true`; post embedding preview route/page. |
+| View Processed Content | Available | `capabilities.view_processed_content = true`; post processed-content route/page. |
 | View Stored Vectors | Disabled | `capabilities.view_vectors = false`; no stored vectors exist. |
 
 Preview operations call chunking/embedding code without committing indexing metadata. The live database confirms all 100 posts remain `not_indexed` with zero indexed chunks. No fabricated indexed result was detected; the UI labels the configuration as planned/not operational.
@@ -198,7 +205,7 @@ Representative post: **The Matrix** (`oscar-the-matrix-1999`). The audit stopped
 |---|---|---|---|---|
 | PostgreSQL post | AVAILABLE | `Post` model and blog/post services | Relational post with category, status, content, and metadata | Live database contains the seeded post corpus; read-only queries passed. |
 | Markdown content | AVAILABLE | Oscar generated post plus `Post.content` | Markdown source stored in PostgreSQL | Dataset files and database counts verified. |
-| Text normalization | PARTIAL | `normalize_text()` in chunking service | Markdown string to trimmed/line-normalized text | Static inspection and chunk tests; no standalone processing boundary. |
+| Text normalization | AVAILABLE | Global text-processing service | Markdown string to canonical readable plain text plus metadata/statistics | Live global endpoint and Matrix post endpoint passed; current Matrix result was 1,189 to 938 characters, 148 to 127 words, 7 headings, 19 paragraphs, and 21.11% reduction. |
 | Recursive chunking | AVAILABLE | `RecursiveCharacterTextSplitter` and chunk service | Normalized text to ordered chunks with IDs/offsets | Tests passed; preview API/page exists. |
 | Local embeddings | UNAVAILABLE FOR THIS RUN | `HuggingFaceEmbeddings` service | Chunks to 384-value vectors | Model cache absent; model download prohibited, so execution stopped here. |
 | Qdrant storage | NOT STARTED | None | Vectors to Qdrant points | No implementation; not executed. |
@@ -237,11 +244,13 @@ All application routes were enumerated from the registered FastAPI application. 
 | GET | `/api/v1/naive-rag/posts/{post_id}/indexing` | Read-only indexing status/capabilities | Implemented; API test/live DB state | Indexing service |
 | GET | `/api/v1/naive-rag/posts/{post_id}/chunks` | Preview post chunks | Implemented; API test | Chunking/indexing service |
 | GET | `/api/v1/naive-rag/posts/{post_id}/embeddings` | Preview post embeddings | Implemented; model-dependent; not live-called | Embedding/indexing service |
+| GET | `/api/v1/naive-rag/posts/{post_id}/processed-content` | Process post Markdown without persistence | Implemented; live Matrix smoke passed | Text-processing/indexing service |
 | POST | `/api/v1/chunking/split` | Global recursive chunk preview | Implemented; API test | Shared chunking service |
 | GET | `/api/v1/integrations/embeddings/status` | Embedding configuration/load status | Implemented; live response without model load | Embedding service |
 | POST | `/api/v1/integrations/embeddings/embed` | Embed one text | Implemented; mocked model test | Embedding service |
 | POST | `/api/v1/integrations/embeddings/embed-batch` | Embed a batch | Implemented; mocked model test | Embedding service |
 | POST | `/api/v1/integrations/embeddings/similarity` | Cosine similarity/text comparison | Implemented; utility tests | Embedding service |
+| POST | `/api/v1/text-processing/normalize` | Global canonical Markdown processing | Implemented; live smoke passed | Text-processing service |
 
 No duplicate route registrations, unregistered routers, Qdrant routes, retrieval routes, prompt routes, RAG QA routes, LangGraph run routes, or RAGAS routes were found.
 
@@ -261,13 +270,15 @@ No duplicate route registrations, unregistered routers, Qdrant routes, retrieval
 | `/modules/naive-rag/blog/[slug]` | Public article detail | Implemented with safe React Markdown rendering |
 | `/modules/naive-rag/posts/[id]/chunks` | Post chunk preview | Implemented; preview only |
 | `/modules/naive-rag/posts/[id]/embeddings` | Post embedding preview | Implemented; model-dependent and non-persistent |
+| `/modules/naive-rag/posts/[id]/processed-content` | Post canonical processed-content inspector | Implemented; non-persistent |
 | `/integrations/groq` | Groq playground | Implemented; no audit generation call |
 | `/integrations/embeddings` | Embedding playground | Implemented; model-dependent |
 | `/tools/chunking` | Global chunk inspector | Implemented |
+| `/tools/text-processing` | Global text-processing inspector | Implemented |
 
 ### Missing or intentionally future routes
 
-Text Processing Inspector, Vector Explorer, Retrieval Playground, RAG Playground, Pipeline Visualizer, and Evaluation Dashboard are not present. The static indexing pipeline displayed in the edit page is a planned label sequence, not an execution visualization.
+Vector Explorer, Retrieval Playground, RAG Playground, Pipeline Visualizer, and Evaluation Dashboard are not present. The Text Processing Inspector and post Processed Content page are now implemented. The static indexing pipeline displayed in the edit page is a status visualization, not an execution trace.
 
 No mock category/post data was found in the API hooks. Static future-feature lists, default playground text, disabled indexing actions, and planned configuration labels are intentional placeholders and should not be counted as completed RAG functionality.
 
@@ -277,8 +288,8 @@ Frontend loading/error coverage exists on most data pages, but it is uneven on t
 
 ### Backend
 
-- `python -m pytest -q`: 33 tests reached `[100%]`. The process stayed alive after the assertions and was interrupted; therefore this is reported as assertion completion, not a clean process exit.
-- The tests cover CRUD, publication idempotency, public draft exclusion, dataset helpers, chunking, indexing metadata, Groq error/usage handling, and mocked embedding behavior.
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q`: 41 tests reached `[100%]`. The process stayed alive after the assertions and was interrupted; therefore this is reported as assertion completion, not a clean process exit.
+- The tests cover CRUD, publication idempotency, public draft exclusion, dataset helpers, canonical text processing, chunking, indexing metadata, Groq error/usage handling, and mocked embedding behavior.
 - `python -m alembic current`: passed with `0002_post_indexing_foundation (head)`.
 - Live PostgreSQL read-only connectivity and aggregate queries: passed.
 - No live Groq generation, local model load, Qdrant check, or mutation smoke test was run.
@@ -344,13 +355,13 @@ Frontend loading/error coverage exists on most data pages, but it is uneven on t
 
 ### Medium
 
-#### M1 - Text normalization is incomplete and coupled to chunk preview
+#### M1 - Text normalization was incomplete and coupled to chunk preview — RESOLVED
 
-- **Affected files:** `backend/app/shared/chunking/service.py`; no text-processing module or inspector exists.
-- **Evidence:** `normalize_text()` only handles line endings, frontmatter, whitespace, and blank-line collapse.
-- **Impact:** The canonical ingestion contract and metadata-preservation requirements are not explicit or independently inspectable.
-- **Recommended resolution:** Extract a global text-processing service and expose processing statistics/inspection before indexing.
-- **Blocks next phase:** It should be resolved before Prompt 09, but Prompt 08 can establish the vector-store foundation independently.
+- **Affected files:** `backend/app/shared/text_processing/*`, `backend/app/shared/chunking/service.py`, text-processing and processed-content frontend routes/components.
+- **Evidence:** Prompt 07A added the standalone canonical processor, structured document contract, Markdown/HTML parsing, frontmatter handling, Unicode NFC normalization, statistics, global and post-level APIs, and frontend inspectors. Chunking now consumes `process_text()` and retains the existing 500/100 defaults, separator hierarchy, deterministic IDs, metadata, and normalized-content offsets.
+- **Verification:** Live Matrix processing returned 1,189 original characters, 938 normalized characters, 148 original words, 127 normalized words, 19 paragraphs, 7 headings, and 21.11% character reduction. The global and post-level endpoint smoke checks passed.
+- **Remaining limitation:** The test process reached 41 passing assertions but did not exit cleanly, so the suite is not reported as passed. Real embedding-model execution remains unverified.
+- **Blocks next phase:** No. Prompt 08 remains blocked by the separate Qdrant and real-model verification findings.
 
 #### M2 - Publication lifecycle is not connected to indexing state
 
@@ -416,14 +427,13 @@ The following finalized-architecture capabilities are absent, not merely hidden 
 1. Resolve Docker runtime access and confirm the existing PostgreSQL/pgAdmin services without changing database records.
 2. Add and verify the Qdrant global integration and collection contract for cosine/default HNSW.
 3. Run the exact local embedding model from an approved environment and verify 384 dimensions, CPU execution, normalization, cache, and truncation behavior.
-4. Extract/lock the canonical text-processing and `Document` metadata contract.
-5. Implement article-version point IDs, payloads, upsert, stale-point removal, and indexing status transitions.
-6. Add publication lifecycle hooks and idempotent synchronization tests.
-7. Implement top-5 dense retrieval and the Retrieval Playground.
-8. Implement the zero-shot Stuff prompt and retrieval-backed Groq answer contract.
-9. Implement LangGraph ingestion and QA graphs with typed state, sequential edges, timing, and safe retry paths.
-10. Add observability, pipeline visualization, RAGAS evaluation, and end-to-end tests.
-11. Resolve the frontend theme/component debt and obtain a clean production build result before release.
+4. Implement article-version point IDs, payloads, upsert, stale-point removal, and indexing status transitions.
+5. Add publication lifecycle hooks and idempotent synchronization tests.
+6. Implement top-5 dense retrieval and the Retrieval Playground.
+7. Implement the zero-shot Stuff prompt and retrieval-backed Groq answer contract.
+8. Implement LangGraph ingestion and QA graphs with typed state, sequential edges, timing, and safe retry paths.
+9. Add observability, pipeline visualization, RAGAS evaluation, and end-to-end tests.
+10. Resolve the frontend theme/component debt and obtain a clean production build result before release.
 
 ## 17. Readiness for Prompt 08
 

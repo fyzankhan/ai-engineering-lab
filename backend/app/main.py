@@ -13,6 +13,7 @@ from app.integrations.groq.router import router as groq_router
 from app.modules.naive_rag.indexing.router import router as indexing_router
 from app.shared.chunking.router import router as chunking_router
 from app.integrations.embeddings.router import router as embeddings_router
+from app.shared.text_processing.router import router as text_processing_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 settings = get_settings()
@@ -27,6 +28,7 @@ app.include_router(groq_router, prefix="/api/v1")
 app.include_router(indexing_router, prefix="/api/v1/naive-rag")
 app.include_router(chunking_router, prefix="/api/v1")
 app.include_router(embeddings_router, prefix="/api/v1")
+app.include_router(text_processing_router, prefix="/api/v1")
 
 
 @app.get("/", tags=["root"])

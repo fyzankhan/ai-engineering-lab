@@ -3,34 +3,45 @@ import re
 import time
 from collections.abc import Mapping
 
+from langchain_core.documents import Document
+
 from app.shared.chunking.config import ChunkingConfig
 from app.shared.chunking.schema import ChunkResponse, ChunkingConfigurationResponse, ChunkingResponse, ChunkingStatistics
 from app.shared.chunking.splitter import build_splitter
+from app.shared.text_processing.schema import ProcessedDocument
+from app.shared.text_processing.service import process_text
 
 
 def normalize_text(text: str) -> str:
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    if normalized.startswith("---\n"):
-        frontmatter_end = normalized.find("\n---\n", 4)
-        if frontmatter_end >= 0:
-            normalized = normalized[frontmatter_end + len("\n---\n"):]
-    normalized = "\n".join(line.rstrip() for line in normalized.split("\n"))
-    return re.sub(r"\n{3,}", "\n\n", normalized).strip()
+    return process_text(text).normalized_content
 
 
 def _word_count(value: str) -> int:
     return len(re.findall(r"\S+", value))
 
 
-def chunk_text(text: str, config: ChunkingConfig | None = None, document_id: str | None = None, metadata: Mapping[str, object] | None = None) -> ChunkingResponse:
+def chunk_text(
+    text: str,
+    config: ChunkingConfig | None = None,
+    document_id: str | None = None,
+    metadata: Mapping[str, object] | None = None,
+    processed_document: ProcessedDocument | None = None,
+) -> ChunkingResponse:
     started = time.perf_counter()
     config = config or ChunkingConfig()
-    normalized = normalize_text(text)
-    if not normalized:
-        raise ValueError("text must not be empty after normalization")
-    document_id = document_id or hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-    base_metadata = dict(metadata or {})
-    documents = build_splitter(config).create_documents([normalized])
+    processed = processed_document or process_text(text, document_id=document_id, metadata=metadata)
+    normalized = processed.normalized_content
+    document_id = processed.document_id
+    base_metadata = {
+        **processed.metadata,
+        "processing_version": processed.processing_version,
+        "processing_statistics": processed.statistics.model_dump(),
+        **dict(metadata or {}),
+    }
+    source_document = Document(page_content=normalized, metadata=base_metadata)
+    documents = build_splitter(config).create_documents(
+        [source_document.page_content], metadatas=[source_document.metadata]
+    )
     chunks: list[ChunkResponse] = []
     previous_end: int | None = None
     actual_overlaps: list[int] = []

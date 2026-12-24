@@ -19,6 +19,7 @@ class IndexingCapabilities(BaseModel):
     view_chunks: bool = False
     view_vectors: bool = False
     preview_embeddings: bool = False
+    view_processed_content: bool = False
 
 
 class IndexingStatusResponse(BaseModel):

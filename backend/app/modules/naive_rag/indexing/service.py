@@ -14,6 +14,8 @@ from app.shared.chunking.schema import ChunkingResponse
 from app.shared.chunking.service import chunk_text
 from app.integrations.embeddings.schema import EmbeddingInput, EmbeddingResponse
 from app.integrations.embeddings.service import embed_items
+from app.shared.text_processing.schema import ProcessedDocument
+from app.shared.text_processing.service import process_text
 
 
 def get_indexing_status(db: Session, post_id: UUID) -> IndexingStatusResponse:
@@ -34,7 +36,9 @@ def get_indexing_status(db: Session, post_id: UUID) -> IndexingStatusResponse:
         current_content_hash=content_fingerprint(post),
         indexing_error=post.indexing_error,
         configuration=IndexingConfiguration(),
-        capabilities=IndexingCapabilities(view_chunks=True, preview_embeddings=True),
+        capabilities=IndexingCapabilities(
+            view_chunks=True, preview_embeddings=True, view_processed_content=True
+        ),
     )
 
 
@@ -61,8 +65,48 @@ def preview_post_chunks(
         "chunk_overlap": config.chunk_overlap,
         "content_hash": content_fingerprint(post),
     }
+    processed = process_text(
+        post.content,
+        document_id=str(post.id),
+        source_type="naive_rag_post",
+        source_id=str(post.id),
+        title=post.title,
+        metadata=metadata,
+    )
     return chunk_text(
-        post.content, config=config, document_id=str(post.id), metadata=metadata
+        post.content,
+        config=config,
+        document_id=str(post.id),
+        metadata=metadata,
+        processed_document=processed,
+    )
+
+
+def get_processed_post_content(db: Session, post_id: UUID) -> ProcessedDocument:
+    post = db.scalar(
+        select(Post).options(joinedload(Post.category)).where(Post.id == post_id)
+    )
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Post not found"
+        )
+    metadata = {
+        "post_id": str(post.id),
+        "post_title": post.title,
+        "post_slug": post.slug,
+        "category_id": str(post.category_id),
+        "category_name": post.category.name if post.category else None,
+        "publication_status": post.status,
+        "published_at": post.published_at.isoformat() if post.published_at else None,
+        "content_hash": content_fingerprint(post),
+    }
+    return process_text(
+        post.content,
+        document_id=str(post.id),
+        source_type="naive_rag_post",
+        source_id=str(post.id),
+        title=post.title,
+        metadata=metadata,
     )
 
 

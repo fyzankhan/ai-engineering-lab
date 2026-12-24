@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     embedding_normalize: bool = True
     embedding_cache_dir: str = ".cache/embeddings"
+    text_processing_version: str = "text-processing-v1"
+    text_processing_max_input_characters: int = 1_000_000
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

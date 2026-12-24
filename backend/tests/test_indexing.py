@@ -15,7 +15,7 @@ def test_indexing_status_endpoint_is_read_only_and_disabled(client):
     assert body["indexing_status"] == "not_indexed"
     assert body["indexed_chunk_count"] == 0
     assert len(body["current_content_hash"]) == 64
-    assert body["capabilities"] == {"index": False, "reindex": False, "remove_vectors": False, "view_chunks": True, "view_vectors": False, "preview_embeddings": True}
+    assert body["capabilities"] == {"index": False, "reindex": False, "remove_vectors": False, "view_chunks": True, "view_vectors": False, "preview_embeddings": True, "view_processed_content": True}
 
 
 def test_indexing_status_endpoint_handles_missing_post(client):
